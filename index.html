@@ -109,14 +109,14 @@ new GLTFLoader().load('sophia.glb',
     });
     document.getElementById('ficha').textContent =
       `${tris.toLocaleString('es-MX')} triangulos\n${mallas} materiales · ${huesos} huesos\n` +
-      `${tam.x.toFixed(2)} × ${tam.y.toFixed(2)} × ${tam.z.toFixed(2)} u`;
+      `${tam.y.toFixed(2)} m de alto`;
     document.getElementById('peso').textContent = 'sophia.glb · 10.6 MB';
     carga.classList.add('listo');
 
     medir();                               // primer cuadro forzado, sin depender del bucle
     window.__estado = { ok:true, tris, mallas, huesos, tam:tam.toArray(), centro:centro.toArray() };
   },
-  (e) => { if (e.total) carga.textContent = `cargando ${Math.round(e.loaded / e.total * 100)}%`; },
+  (e) => { if (e.total) carga.textContent = `cargando ${Math.min(100, Math.round(e.loaded / e.total * 100))}%`; },
   (err) => { carga.textContent = 'no cargo el modelo'; window.__estado = { ok:false, err:String(err) }; }
 );
 

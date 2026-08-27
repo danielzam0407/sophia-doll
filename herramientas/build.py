@@ -253,7 +253,18 @@ g["buffers"] = [{"byteLength": len(new_bin)}]
 g["asset"] = {"version": "2.0", "generator": "FBX2glTF + build.py (Sophia Doll web pack)"}
 g.pop("extensionsUsed", None)
 
-# 6. escribir
+# 6. escala. El FBX llega en unidades donde el personaje mide 0.0182 de alto;
+#    glTF cuenta metros, asi que la raiz lleva x100 -> 1.82 m, de pie sobre Y=0.
+#    Va en la RAIZ y no en los vertices porque los 359 joints cuelgan de ella:
+#    skinMatrix = jointGlobal * IBM, y escalar la raiz escala jointGlobal, que
+#    es exactamente escalar el resultado. Escalar el nodo de la MALLA no serviria:
+#    glTF ignora el transform de un nodo con skin (el esqueleto manda).
+ESCALA = 100.0
+raiz = g["nodes"][g["scenes"][g.get("scene", 0)]["nodes"][0]]
+assert "matrix" not in raiz, "la raiz trae matrix; habria que multiplicarla, no asignar scale"
+raiz["scale"] = [ESCALA, ESCALA, ESCALA]
+
+# 7. escribir
 js = json.dumps(g, separators=(",", ":")).encode()
 js += b" " * (-len(js) % 4)
 new_bin.extend(b"\0" * (-len(new_bin) % 4))

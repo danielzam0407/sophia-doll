@@ -12,6 +12,7 @@ Lo que hay aquí sí se abre.
 | **Visor en vivo** | https://danielzam0407.github.io/sophia-doll/ |
 | **El modelo** | https://danielzam0407.github.io/sophia-doll/sophia.glb |
 | **Peso** | 10.6 MB, todo adentro (geometría + 19 texturas embebidas) |
+| **Tamaño real** | 1.82 m de alto, de pie sobre Y=0 |
 | **Geometría** | 94,474 triángulos · 66,120 vértices · 8 draw calls · 392 huesos |
 | **Validación** | glTF 2.0, **0 errores** en el validador de Khronos |
 
@@ -63,7 +64,7 @@ Los nombres del FBX calzaron uno a uno con las texturas:
 | `Basic_eye` | `eye_iris_blue03` | `T_Eye_Ball_N` | — | rugosidad 0.08 |
 | `EyeAo` | negro + oclusión invertida | — | — | alpha `BLEND` |
 
-## Las cuatro decisiones que no son obvias
+## Las cinco decisiones que no son obvias
 
 Si algo se ve raro, empieza por aquí. Están todas en
 [`herramientas/build.py`](herramientas/build.py).
@@ -76,7 +77,12 @@ Si algo se ve raro, empieza por aquí. Están todas en
    invertidos —hundido donde debería sobresalir— quita el `y = -y` del script.
 3. **`ARM` de Unreal ya es el `ORM` de glTF.** R=oclusión, G=rugosidad,
    B=metalicidad, en ese orden. No hubo que rebarajar canales.
-4. **Se quitó `COLOR_0`.** Era blanco en las mallas que importan y **negro** en
+4. **La escala va en la raíz, no en los vértices.** El FBX llega en unidades
+   donde el personaje mide 0.018 de alto; glTF cuenta metros, así que la raíz
+   lleva ×100 y Sophia queda de **1.82 m, de pie sobre Y=0**. Tiene que ir ahí y
+   no en el nodo de la malla: glTF **ignora el transform de un nodo con skin**
+   —manda el esqueleto—, y los 359 joints sí cuelgan de la raíz.
+5. **Se quitó `COLOR_0`.** Era blanco en las mallas que importan y **negro** en
    el plano de sombra del ojo, donde habría pintado todo de negro. También se
    quitaron los `TANGENT` de los tres materiales sin normal map. Entre las dos
    cosas, medio mega menos.
