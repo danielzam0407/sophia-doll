@@ -114,7 +114,9 @@ new GLTFLoader().load('sophia.glb',
     carga.classList.add('listo');
 
     medir();                               // primer cuadro forzado, sin depender del bucle
-    window.__estado = { ok:true, tris, mallas, huesos, tam:tam.toArray(), centro:centro.toArray() };
+
+    // la escena queda a la mano para inspeccionar o guiar la camara desde fuera
+    window.sophia = { THREE, escena, camara, control, renderer, dibujar, modelo:gltf.scene, centro, tam };
   },
   (e) => { if (e.total) carga.textContent = `cargando ${Math.min(100, Math.round(e.loaded / e.total * 100))}%`; },
   (err) => { carga.textContent = 'no cargo el modelo'; window.__estado = { ok:false, err:String(err) }; }
