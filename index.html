@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sophia (Doll) — visor</title>
+<style>
+  :root{ --papel:#0b0c0e; --tinta:#e8e6e1; --tenue:#6f7378; --linea:#22262b; --acento:#c8462f; }
+  *{ box-sizing:border-box; margin:0; padding:0 }
+  html,body{ height:100% }
+  body{
+    background:var(--papel); color:var(--tinta); overflow:hidden;
+    font:400 12px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    letter-spacing:.02em;
+  }
+  canvas{ display:block }
+  .hud{ position:fixed; inset:0; pointer-events:none; padding:18px; display:flex; flex-direction:column; justify-content:space-between }
+  .fila{ display:flex; justify-content:space-between; align-items:flex-start; gap:24px }
+  h1{ font:inherit; font-size:12px; text-transform:uppercase; letter-spacing:.22em }
+  h1 b{ color:var(--acento); font-weight:400 }
+  .ficha{ text-align:right; color:var(--tenue); white-space:pre; font-size:11px }
+  .barra{ border-top:1px solid var(--linea); padding-top:8px; color:var(--tenue); font-size:11px; display:flex; gap:20px; flex-wrap:wrap }
+  .barra b{ color:var(--tinta); font-weight:400 }
+  #carga{ position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); color:var(--tenue); text-transform:uppercase; letter-spacing:.2em }
+  #carga.listo{ display:none }
+</style>
+</head>
+<body>
+<div id="carga">cargando 0%</div>
+<div class="hud">
+  <div class="fila">
+    <h1>Sophia <b>(Doll)</b></h1>
+    <div class="ficha" id="ficha">—</div>
+  </div>
+  <div class="barra">
+    <span>arrastra <b>girar</b></span>
+    <span>rueda <b>acercar</b></span>
+    <span>clic derecho <b>desplazar</b></span>
+    <span id="peso"></span>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.185.1/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.185.1/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls }  from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader }     from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const lienzo = document.createElement('canvas');
+document.body.prepend(lienzo);
+
+const renderer = new THREE.WebGLRenderer({ canvas:lienzo, antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const escena = new THREE.Scene();
+escena.background = new THREE.Color(0x0b0c0e);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+escena.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const key  = new THREE.DirectionalLight(0xfff4e8, 2.4); key.position.set(2, 3, 4);
+const fill = new THREE.DirectionalLight(0x8fb4d9, 0.8); fill.position.set(-3, 1, 2);
+const rim  = new THREE.DirectionalLight(0xffffff, 1.6); rim.position.set(-1, 2, -4);
+escena.add(key, fill, rim);
+
+const camara = new THREE.PerspectiveCamera(35, 1, 0.01, 1000);
+const control = new OrbitControls(camara, renderer.domElement);
+control.enableDamping = false;            // dibujo bajo demanda: sin bucle de animacion
+control.addEventListener('change', dibujar);
+
+function medir(){
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camara.aspect = w / h; camara.updateProjectionMatrix();
+  dibujar();
+}
+function dibujar(){ renderer.render(escena, camara); }
+addEventListener('resize', medir);
+
+const carga = document.getElementById('carga');
+new GLTFLoader().load('sophia.glb',
+  (gltf) => {
+    escena.add(gltf.scene);
+
+    const caja = new THREE.Box3().setFromObject(gltf.scene);
+    const tam = caja.getSize(new THREE.Vector3());
+    const centro = caja.getCenter(new THREE.Vector3());
+    const radio = Math.max(tam.x, tam.y, tam.z) * 0.5;
+    const dist = radio / Math.sin(THREE.MathUtils.degToRad(camara.fov * 0.5));
+
+    camara.near = dist / 100; camara.far = dist * 100;
+    camara.position.set(centro.x + dist * 0.45, centro.y + tam.y * 0.18, centro.z + dist * 0.85);
+    control.target.copy(centro).setY(centro.y + tam.y * 0.10);
+    control.minDistance = dist * 0.08; control.maxDistance = dist * 4;
+    control.update();
+
+    let tris = 0, mallas = 0, huesos = 0;
+    gltf.scene.traverse(o => {
+      if (o.isMesh){ mallas++; tris += o.geometry.index.count / 3; }
+      if (o.isBone) huesos++;
+    });
+    document.getElementById('ficha').textContent =
+      `${tris.toLocaleString('es-MX')} triangulos\n${mallas} materiales · ${huesos} huesos\n` +
+      `${tam.x.toFixed(2)} × ${tam.y.toFixed(2)} × ${tam.z.toFixed(2)} u`;
+    document.getElementById('peso').textContent = 'sophia.glb · 10.6 MB';
+    carga.classList.add('listo');
+
+    medir();                               // primer cuadro forzado, sin depender del bucle
+    window.__estado = { ok:true, tris, mallas, huesos, tam:tam.toArray(), centro:centro.toArray() };
+  },
+  (e) => { if (e.total) carga.textContent = `cargando ${Math.round(e.loaded / e.total * 100)}%`; },
+  (err) => { carga.textContent = 'no cargo el modelo'; window.__estado = { ok:false, err:String(err) }; }
+);
+
+medir();
+</script>
+</body>
+</html>
